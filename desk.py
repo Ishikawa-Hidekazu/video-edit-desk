@@ -21,6 +21,7 @@ from sequence import Unsupported
 WEB = Path(__file__).resolve().parent / "web"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
           "/desk.css": ("desk.css", "text/css"),
+          "/language.js": ("language.js", "text/javascript"),
           "/desk.js": ("desk.js", "text/javascript")}
 MAX_BODY = 8 * 1024 * 1024
 
@@ -185,10 +186,12 @@ class Handler(BaseHTTPRequestHandler):
         with ExitStack() as response:
             if legacy:
                 if not self.server.legacy_stream.acquire(blocking=False):
-                    raise Unsupported("別の動画を配信中です。")
+                    raise Unsupported("別の動画を配信中です。",
+                                      english="Another video is being streamed. Try again shortly.")
                 response.callback(self.server.legacy_stream.release)
             if not self.server.render_lock.acquire(blocking=False):
-                raise Unsupported("別の動画を処理中です。")
+                raise Unsupported("別の動画を処理中です。",
+                                  english="Another video is being rendered. Wait for it to finish.")
             try:
                 limit = pool.budget() if path == "/api/preview/open" else None
                 with movie(store, read_index(store.root), data["rev"], final=final,
@@ -257,7 +260,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"ok": True})
         if path in renders:
             if not isinstance(data, dict) or data.keys() - {"rev", "height", "job"} or "rev" not in data:
-                raise Unsupported("出力には版番号 rev と任意の解像度 height を指定してください。")
+                raise Unsupported("出力には版番号 rev と任意の解像度 height を指定してください。",
+                                  english="Specify the revision and optionally the output height.")
             if "job" in data:
                 if not isinstance(data["job"], str) or path == "/api/preview":
                     raise ValueError()
@@ -293,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
         except MissingPlan:
             self.reply({"error": "missing_plan"}, 503)
         except Unsupported as exc:
-            self.reply({"error": "unsupported", "message": str(exc)}, 422)
+            self.reply({"error": "unsupported", "message": str(exc), "english": exc.english}, 422)
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             self.reply({"error": "invalid_data"}, 400)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):

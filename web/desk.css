@@ -95,3 +95,8 @@ textarea { resize: vertical; min-height: 64px; margin-top: 8px }
   #caption { font-size: 14px; bottom: 30% }
   .actions > * { padding-inline: 6px }
 }
+#language { border-color: #65867e; color: var(--mint); max-width: 100% }
+#history, #jump { max-width: 100% }
+.row, .draft, .pick { flex-wrap: wrap }
+.row > label { min-width: 66px }
+.entry button { max-width: 100%; overflow-wrap: anywhere }

@@ -53,21 +53,24 @@ class PreviewPool:
     def _remaining(self):
         self._expire()
         if self.closed or len(self.items) >= MAX_PREVIEWS:
-            raise Unsupported("通し再生の上限です。開いている通し再生を閉じてください。")
+            raise Unsupported("通し再生の上限です。開いている通し再生を閉じてください。",
+                              english="Preview limit reached. Close an open preview.")
         return MAX_BYTES - sum(item.size for item in self.items.values())
 
     def budget(self):
         with self.lock:
             available = min(self._remaining(), shutil.disk_usage(self.root).free - RESERVE)
             if available < MIB:
-                raise Unsupported("通し再生用の容量不足です。ほかの再生を閉じるか空きを確保してください。")
+                raise Unsupported("通し再生用の容量不足です。ほかの再生を閉じるか空きを確保してください。",
+                                  english="Insufficient preview space. Close other previews or free up disk space.")
             return available
 
     def register(self, path, rev, height):
         with self.lock:
             size = path.stat().st_size
             if not 0 < size <= self._remaining() or shutil.disk_usage(self.root).free < RESERVE:
-                raise Unsupported("通し再生用の容量が不足しています。")
+                raise Unsupported("通し再生用の容量が不足しています。",
+                                  english="Not enough space for the preview.")
             url = f"/preview/{uuid4().hex}/{rev}/{height}.mp4"
             # On macOS the render directory can now be removed. Only this
             # descriptor keeps the temporary movie alive until close or process exit.
