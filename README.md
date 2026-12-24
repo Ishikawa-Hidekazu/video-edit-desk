@@ -8,6 +8,10 @@ Select **English** in the menu next to **Video Edit Desk**. The editor starts in
 
 The browser remembers your choice at the same local address and port when site storage is available. If you restart the server on a different port, select your language again. The menu controls the editor only. See the [bilingual control guide](UI-LABELS.md).
 
+**In development · [Mac app preview](mac/README.md)**
+
+Open a three-second demo or choose a footage folder, save your edit and resume it from Projects. The preview runs the editor inside a Mac window. It is a source build for testing. The v0.2.0 download still uses the Terminal steps below. [Follow progress on issue #3](https://github.com/Ishikawa-Hidekazu/video-edit-desk/issues/3).
+
 ## Try a three-second edit
 
 You’ll need a Mac with Python 3.10 or later, FFmpeg with libx264, AAC and drawtext, ffprobe, the Hiragino Kaku Gothic W6 font, a browser that plays H.264 video and at least 1 GiB of free space. The download contains source code. You don’t need additional Python packages or browser extensions.
