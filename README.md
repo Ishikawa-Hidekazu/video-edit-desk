@@ -4,7 +4,9 @@ English | [日本語](README.ja.md)
 
 Cut clips, review captions and export an MP4 on your Mac. Try the demo without footage, an account or an AI service.
 
-The interface is available in Japanese only. You can type captions in English or Japanese. Keep the [English guide to the controls](UI-LABELS.md) handy while you try it.
+Select **English** in the menu next to **Video Edit Desk**. The editor starts in Japanese. You can switch at any time without losing unsaved changes or moving the playhead. Your filenames and captions stay as written.
+
+The browser remembers your choice at the same local address and port when site storage is available. If you restart the server on a different port, select your language again. The menu controls the editor only. See the [bilingual control guide](UI-LABELS.md).
 
 ## Try a three-second edit
 
@@ -18,11 +20,11 @@ python3 desk.py --demo
 
 The demo checks your setup and creates three silent clips in a temporary folder. Keep Terminal open and open the local address it prints in a browser on the same Mac.
 
-1. **Review the captions.** In the sidebar, select `B.mp4` (blue) and approve its caption. Select `A.mp4` (red) and replace its caption with `Morning light`. Editing the text clears the review flag.
-2. **Save your edit.** When the pending count reaches zero, save using the button at the top right. The revision number should change to 2.
-3. **Preview the cut.** Click the first button beside the resolution menu. You should see blue for 1.5 seconds, then red for 1.5 seconds. Green stays out of the edit. Use the cut menu to jump between clips, then close the preview.
-4. **Export the video.** Click the MP4 button. Look for `exports/rev-2.mp4` in the workspace printed in Terminal. For 1080p, choose 1920 × 1080, preview again and export. The editor saves `exports/rev-2-1080p.mp4` separately and keeps existing exports.
-5. **Try restoring a revision.** In the history menu, choose revision 1, select Restore and confirm. Revision 3 brings back the original pending captions. Restore revision 2 to recover your edit. Your exported files stay intact.
+1. **Review the captions.** In the sidebar, select `B.mp4` (blue) and click **Approve**. Select `A.mp4` (red) and replace its caption with `Morning light`. Editing the text clears the review flag.
+2. **Save your edit.** When the pending count reaches zero, click **Save**. The revision number should change to 2.
+3. **Preview the cut.** Click **Preview edit**. You should see blue for 1.5 seconds, then red for 1.5 seconds. Green stays out of the edit. Use the cut menu to jump between clips, then close the preview.
+4. **Export the video.** Click **Export MP4**. Look for `exports/rev-2.mp4` in the workspace printed in Terminal. For 1080p, choose 1920 × 1080, preview again and export. The editor saves `exports/rev-2-1080p.mp4` separately and keeps existing exports.
+5. **Try restoring a revision.** In **History**, choose **Revision 1**, select **Restore** and confirm. Revision 3 brings back the original pending captions. Restore revision 2 to recover your edit. Your exported files stay intact.
 
 To undo an unsaved change, use Undo. To stop the editor, wait for rendering to finish and press Ctrl+C in Terminal. Save a copy of any exports you want to keep outside the temporary folder. macOS may clear it.
 

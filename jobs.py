@@ -58,11 +58,13 @@ class RenderJob:
     def active(self, operation):
         with self.lock:
             if operation != self.operation:
-                raise Unsupported("生成操作が一致しません。")
+                raise Unsupported("生成操作が一致しません。",
+                                  english="The render operation does not match.")
             if self.state == "cancelled":
                 raise Cancelled()
             if self.state != "prepared":
-                raise Unsupported("使用済みの生成操作です。")
+                raise Unsupported("使用済みの生成操作です。",
+                                  english="This render request has already been used.")
             self.state = "running"
             self.expires = float("inf")
         token = current_job.set(self)
@@ -144,7 +146,8 @@ class RenderJobs:
             now = time.monotonic()
             self.items = {k: v for k, v in self.items.items() if v.expires > now}
             if self.closed or len(self.items) >= 64:
-                raise Unsupported("生成準備が混み合っています。少し待ってください。")
+                raise Unsupported("生成準備が混み合っています。少し待ってください。",
+                                  english="The render queue is full. Wait a moment and try again.")
             key = uuid4().hex
             self.items[key] = RenderJob(operation)
             return key
@@ -153,7 +156,8 @@ class RenderJobs:
         with self.lock:
             job = self.items.get(key)
             if not job or job.expires <= time.monotonic():
-                raise Unsupported("この生成操作は無効か期限切れです。")
+                raise Unsupported("この生成操作は無効か期限切れです。",
+                                  english="The render request is invalid or has expired.")
             return job
 
     def close(self):

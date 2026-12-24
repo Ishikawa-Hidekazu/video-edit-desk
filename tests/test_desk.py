@@ -139,4 +139,6 @@ class APITests(unittest.TestCase):
         status, raw = self.request("/api/export", {"rev": 1})
         self.assertEqual(status, 422)
         self.assertIn("確認待ち", json.loads(raw)["message"])
+        self.assertEqual(json.loads(raw)["english"],
+                         f"{self.name}: Review all pending captions before exporting.")
         self.assertFalse((self.root / "exports").exists())

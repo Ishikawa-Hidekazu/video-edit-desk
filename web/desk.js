@@ -6,6 +6,14 @@ let selected = 0;
 let style, limits;
 let originalOrder = [];
 const undo = [];
+ui.init();
+ui.bind(el("state"), "読込中", "Loading…");
+ui.bind(el("skip"), "除外", "Exclude");
+ui.bind(el("name"), "プレビュー", "Preview");
+
+function problem(ja, en) {
+  return Object.assign(new Error(ja), {english: en});
+}
 
 async function api(path, body) {
   const res = await fetch("/api/" + path, body ? {
@@ -14,25 +22,30 @@ async function api(path, body) {
   // Do not round large integer identifiers in opaque v1 extensions on save.
   const data = JSON.parse(await res.text(), (key, value) => {
     if (Number.isInteger(value) && !Number.isSafeInteger(value)) {
-      throw Error("正確に扱えない数値があるため、編集を中止しました。");
+      throw problem("正確に扱えない数値があるため、編集を中止しました。",
+      "Editing stopped because a number would lose precision.");
     }
     return value;
   });
   if (res.status === 409) {
     conflict = true;
-    throw Error("版 " + data.rev + " が保存されています。入力を控えてから再読込してください。");
+    throw problem("版 " + data.rev + " が保存されています。入力を控えてから再読込してください。",
+      `Revision ${data.rev} has already been saved. Copy your changes before reloading.`);
   }
-  if (data.error === "missing_plan") throw Error("履歴に対応する編集データがありません。作業フォルダーを確認してください。");
-  if (data.error === "unsupported") throw Error(data.message);
+  if (data.error === "missing_plan") throw problem("履歴に対応する編集データがありません。作業フォルダーを確認してください。",
+      "The edit data for this history is missing. Check the workspace.");
+  if (data.error === "unsupported") throw problem(data.message, data.english);
   if (data.error === "workspace_unavailable") {
-    throw Error("作業フォルダーにアクセスできません。ドライブを再接続し、空き容量と保存先を確認して再試行してください。");
+    throw problem("作業フォルダーにアクセスできません。ドライブを再接続し、空き容量と保存先を確認して再試行してください。",
+      "Cannot access the workspace. Reconnect the drive and check the destination and free space.");
   }
-  if (!res.ok) throw Error("処理できませんでした。作業フォルダーと入力内容を確認してください。");
+  if (!res.ok) throw problem("処理できませんでした。作業フォルダーと入力内容を確認してください。",
+      "Check the workspace and your input, then try again.");
   return data;
 }
 
-function report(message) {
-  el("error").textContent = message;
+function report(message, english) {
+  ui.bind(el("error"), message, english || (message ? "Could not complete the operation. Check the workspace and try again." : ""));
   el("error").hidden = !message;
 }
 
@@ -52,22 +65,28 @@ function withinBudget() {
   }
   const over = count > limit.cuts || frames > limit.seconds * 30;
   el("budget").className = over ? "over" : "";
-  const excess = [];
+  const excess = [], overBy = [];
+  if (count > limit.cuts) overBy.push((count - limit.cuts) + (count - limit.cuts === 1 ? " range" : " ranges"));
+  if (frames > limit.seconds * 30) overBy.push((frames - limit.seconds * 30) + (frames - limit.seconds * 30 === 1 ? " frame" : " frames"));
   if (count > limit.cuts) excess.push((count - limit.cuts) + "範囲");
   if (frames > limit.seconds * 30) excess.push((frames - limit.seconds * 30) + "コマ");
-  el("budget").textContent = (over ? "上限超過 " + excess.join("・") + " · " : "") +
-    `${count} / ${limit.cuts} 範囲 · ${(frames / 30).toFixed(2)} / ${limit.seconds} 秒 · 30 fps`;
+  ui.bind(el("budget"), (over ? "上限超過 " + excess.join("・") + " · " : "") +
+    `${count} / ${limit.cuts} 範囲 · ${(frames / 30).toFixed(2)} / ${limit.seconds} 秒 · 30 fps`,
+    (over ? "Over limit by " + overBy.join(", ") + " · " : "") +
+    `${count} / ${limit.cuts} ranges · ${(frames / 30).toFixed(2)} / ${limit.seconds} s · 30 fps`);
   return !over && count > 0;
 }
 
 function controls() {
-  el("state").textContent = plan ? "版 " + plan.rev + (dirty ? " ・ 未保存" : "") : "未読込";
+  ui.bind(el("state"), plan ? "版 " + plan.rev + (dirty ? " ・ 未保存" : "") : "未読込",
+    plan ? "Revision " + plan.rev + (dirty ? " · Unsaved" : "") : "Not loaded");
   el("reload").disabled = busy;
   const position = clips.indexOf(active);
   el("earlier").disabled = busy || position <= 0;
   el("later").disabled = busy || !active || position === clips.length - 1;
   el("skip").disabled = busy || !active;
-  el("skip").textContent = active && entries().skip ? "使用に戻す" : "除外";
+  const skipped = active && entries().skip;
+  ui.bind(el("skip"), skipped ? "使用に戻す" : "除外", skipped ? "Include" : "Exclude");
   el("save").disabled = busy || !dirty || conflict;
   el("undo").disabled = busy || !undo.length;
   for (const id of ["setIn", "setOut", "removeRange"]) {
@@ -88,18 +107,18 @@ async function run(task) {
   if (busy) return;
   busy = true;
   player.pause();
-  el("result").textContent = "";
+  ui.bind(el("result"), "", "");
   report("");
   controls();
   try { await task(); }
-  catch (err) { report(err.message); }
+  catch (err) { report(err.message, err.english); }
   finally { busy = false; controls(); }
 }
 
 function changed() {
   dirty = true;
   if (!conflict) report("");
-  el("result").textContent = "";
+  ui.bind(el("result"), "", "");
   updateOrder();
   drawPending();
   controls();
@@ -126,8 +145,8 @@ function selectClip(clip) {
     player.removeAttribute("poster");
     player.load();
   }
-  el("name").textContent = clip ? clip.name : "素材なし";
-  el("duration").textContent = clip ? clip.dur.toFixed(3) + " 秒" : "";
+  ui.bind(el("name"), clip ? clip.name : "素材なし", clip ? clip.name : "No clip");
+  ui.bind(el("duration"), clip ? clip.dur.toFixed(3) + " 秒" : "", clip ? clip.dur.toFixed(3) + " s" : "");
   Array.from(el("clips").children).forEach((button, i) =>
     button.setAttribute("aria-current", String(clip === clips[i])));
   renderEntries();
@@ -137,9 +156,11 @@ function selectClip(clip) {
 function orderedClipsFor(plan, originalOrder) {
   const names = new Map(originalOrder.map(c => [c.name, c]));
   const ordered = [];
-  if (!Array.isArray(plan.order ?? [])) throw Error("素材順が不正です。");
+  if (!Array.isArray(plan.order ?? [])) throw problem("素材順が不正です。",
+      "Invalid clip order.");
   for (const name of plan.order ?? []) {
-    if (!names.has(name)) throw Error("素材順に重複または見つからない素材があります。");
+    if (!names.has(name)) throw problem("素材順に重複または見つからない素材があります。",
+      "The clip order contains a duplicate or missing clip.");
     ordered.push(names.get(name));
     names.delete(name);
   }
@@ -152,7 +173,9 @@ function updateOrder() {
     const clip = plan.clips[clips[i].name] || {};
     const tag = button.querySelector("small");
     tag.className = clip.skip || !clip.ranges?.length ? "unused" : "";
-    tag.textContent = clip.skip ? "除外中" : !clip.ranges?.length ? "範囲なし" : "出力 " + (++n);
+    if (clip.skip) ui.bind(tag, "除外中", "Excluded");
+    else if (!clip.ranges?.length) ui.bind(tag, "範囲なし", "No ranges");
+    else ui.bind(tag, "出力 " + (++n), "Output " + n);
     button.setAttribute("aria-current", String(clips[i] === active));
   });
 }
@@ -192,8 +215,10 @@ function drawPending() {
       count++;
       const button = document.createElement("button");
       const meta = document.createElement("small");
-      meta.textContent = name + " ・ " + mark.t.toFixed(3) + " 秒" +
-        (!source ? " ・ 素材なし" : clip.skip ? " ・ 除外中" : "");
+      ui.bind(meta, name + " ・ " + mark.t.toFixed(3) + " 秒" +
+        (!source ? " ・ 素材なし" : clip.skip ? " ・ 除外中" : ""),
+        name + " · " + mark.t.toFixed(3) + " s" +
+        (!source ? " · Missing clip" : clip.skip ? " · Excluded" : ""));
       button.append(meta, mark.text);
       button.disabled = !source;
       button.onclick = () => {
@@ -209,9 +234,10 @@ function drawPending() {
 }
 
 async function historyOptions() {
-  el("history").replaceChildren(new Option("履歴", ""));
+  el("history").replaceChildren(ui.bind(new Option("", ""), "履歴", "History"));
   const {revisions} = await api("history");
-  revisions.forEach(n => el("history").add(new Option(n === 0 ? "初期状態" : "版 " + n, n)));
+  revisions.forEach(n => el("history").add(ui.bind(new Option("", n),
+    n === 0 ? "初期状態" : "版 " + n, n === 0 ? "Initial state" : "Revision " + n)));
 }
 
 async function load() {
@@ -242,7 +268,7 @@ new ResizeObserver(captionStyle).observe(player);
 
 function updateTime() {
   const t = player.currentTime;
-  el("time").textContent = t.toFixed(3) + " 秒";
+  ui.bind(el("time"), t.toFixed(3) + " 秒", t.toFixed(3) + " s");
   const cursor = el("timeline").querySelector(".cursor");
   if (cursor) cursor.style.left = percent(t);
   const marks = active ? entries().marks || [] : [];
@@ -284,7 +310,7 @@ function entry(item, subtitle, index) {
     radio.onchange = () => { selected = index; };
     const label = document.createElement("label");
     label.className = "pick";
-    label.append(radio, "範囲 " + (index + 1));
+    label.append(radio, ui.span("範囲 " + (index + 1), "Range " + (index + 1)));
     box.append(label);
     box.onfocusin = () => { selected = index; radio.checked = true; };
   }
@@ -292,11 +318,11 @@ function entry(item, subtitle, index) {
   row.className = "row";
   const badge = document.createElement("span");
   badge.className = "draft";
-  if (item.by) badge.textContent = "確認待ち";
+  if (item.by) badge.append(ui.span("確認待ち", "Pending"));
   if (subtitle && item.by) {
     badge.className = "draft review";
     const approve = document.createElement("button");
-    approve.textContent = "承認";
+    ui.bind(approve, "承認", "Approve");
     approve.onclick = () => {
       remember();
       delete item.by;
@@ -313,7 +339,7 @@ function entry(item, subtitle, index) {
     badge.remove();
     changed();
   }
-  function number(key, title) {
+  function number(key, title, english) {
     const label = document.createElement("label");
     const input = document.createElement("input");
     input.type = "number";
@@ -323,36 +349,37 @@ function entry(item, subtitle, index) {
     input.required = true;
     input.value = item[key] ?? "";
     input.oninput = () => edit(key, input.value === "" ? null : input.valueAsNumber);
-    label.append(title, input);
+    label.append(ui.span(title, english), input);
     row.append(label);
   }
   if (subtitle) {
-    number("t", "表示位置（秒）");
+    number("t", "表示位置（秒）", "Time (s)");
     const area = document.createElement("textarea");
     fields.set(item, area);
-    area.setAttribute("aria-label", "字幕本文");
+    ui.bind(area, "字幕本文", "Caption text", "aria-label");
     area.value = item.text;
     area.oninput = () => edit("text", area.value);
     box.append(area);
   } else {
-    number("in", "開始（秒）");
-    number("out", "終了（秒）");
+    number("in", "開始（秒）", "Start (s)");
+    number("out", "終了（秒）", "End (s)");
     const mute = document.createElement("input");
     mute.type = "checkbox";
     mute.checked = item.mute === true;
     mute.onchange = () => edit("mute", mute.checked);
     const label = document.createElement("label");
     label.className = "mute";
-    label.append(mute, "消音");
+    label.append(mute, ui.span("消音", "Mute"));
     box.append(label);
   }
   const jump = document.createElement("button");
-  jump.textContent = "頭出し";
+  ui.bind(jump, "頭出し", "Go to");
   jump.onclick = () => { player.currentTime = (subtitle ? item.t : item.in) ?? 0; };
   row.append(jump);
   if (subtitle && !item.by) {
     const remove = document.createElement("button");
-    remove.textContent = newItems.has(item.id) ? "取消" : "字幕を削除";
+    if (newItems.has(item.id)) ui.bind(remove, "取消", "Discard");
+    else ui.bind(remove, "字幕を削除", "Delete caption");
     const discard = () => {
       remember();
       const list = entries().marks;
@@ -362,8 +389,10 @@ function entry(item, subtitle, index) {
     };
     remove.onclick = () => {
       if (newItems.has(item.id)) return discard();
-      if (!plainEdits()) return report("他の編集指示からの参照を除外できないため削除できません。");
-      ask(active.name + " ・ " + item.t + "秒「" + item.text + "」を削除しますか？", "削除する", discard);
+      if (!plainEdits()) return report("他の編集指示からの参照を除外できないため削除できません。",
+      "Cannot delete this item because other edits may refer to it.");
+      ask(ui.pick(`${active.name} ・ ${item.t}秒「${item.text}」を削除しますか？`,
+        `Delete “${item.text}” at ${item.t} s in ${active.name}?`), ui.pick("削除する", "Delete"), discard);
     };
     row.append(remove);
   }
@@ -382,7 +411,8 @@ function renderEntries() {
     if (!panel.childElementCount) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = key === "ranges" ? "範囲なし" : "字幕なし";
+      if (key === "ranges") ui.bind(empty, "範囲なし", "No ranges");
+      else ui.bind(empty, "字幕なし", "No captions");
       panel.append(empty);
     }
   }
@@ -415,7 +445,8 @@ async function save() {
     if (ranges.some(r => !valid(r.in) || !valid(r.out) || r.in >= r.out)
         || marks.some(m => m.kind === "字" && (!valid(m.t) || !m.text.trim()))) {
       if (active !== clip) selectClip(clip);
-      throw Error("素材の長さに合わせて開始・終了と字幕の位置、本文を確認してください。");
+      throw problem("素材の長さに合わせて開始・終了と字幕の位置、本文を確認してください。",
+      "Check the range and caption times against the clip duration and enter text for every caption.");
     }
   }
   const result = await api("plan", plan);
@@ -455,7 +486,8 @@ function adjust(key) {
   const r = entries().ranges[selected];
   const t = Math.min(active.dur, Number(player.currentTime.toFixed(3)));
   if (key === "in" ? t >= r.out : t <= r.in) {
-    report("開始は終了より前に設定してください。");
+    report("開始は終了より前に設定してください。",
+      "Set the start before the end.");
     return;
   }
   remember();
@@ -478,7 +510,8 @@ function plainEdits() {
 }
 
 function move(delta) {
-  if (!plainEdits()) return report("参照を保護するため並べ替えできません。");
+  if (!plainEdits()) return report("参照を保護するため並べ替えできません。",
+      "Other edits may depend on this order. Reordering is disabled.");
   const i = clips.indexOf(active);
   const order = clips.map(c => c.name);
   remember();
@@ -491,7 +524,8 @@ function move(delta) {
 el("earlier").onclick = () => move(-1);
 el("later").onclick = () => move(1);
 el("skip").onclick = () => {
-  if (!plainEdits()) return report("参照を保護するため使用状態を変更できません。");
+  if (!plainEdits()) return report("参照を保護するため使用状態を変更できません。",
+      "Other edits may refer to this clip. Its inclusion cannot change.");
   remember();
   const clip = plan.clips[active.name] ??= {ranges: [], marks: []};
   clip.skip = !clip.skip;
@@ -501,10 +535,12 @@ el("skip").onclick = () => {
 function removeRange() {
   const {ranges, marks = []} = entries();
   const r = ranges[selected];
-  if (!plainEdits()) return report("他の編集指示からの参照を除外できないため削除できません。");
+  if (!plainEdits()) return report("他の編集指示からの参照を除外できないため削除できません。",
+      "Cannot delete this item because other edits may refer to it.");
   if (marks.some(m => r.in <= m.t && m.t < r.out &&
       !ranges.some(other => other !== r && other.in <= m.t && m.t < other.out))) {
-    return report("字幕が範囲外になります。先に表示位置を変更してください。");
+    return report("字幕が範囲外になります。先に表示位置を変更してください。",
+      "Move the caption inside another range before deleting this one.");
   }
   remember();
   ranges.splice(selected, 1);
@@ -552,20 +588,28 @@ function releasePreview() {
 
 function jumpOptions() {
   const jump = el("jump");
-  jump.replaceChildren(new Option("カットから再生", ""));
+  jump.replaceChildren(ui.bind(new Option("", ""), "カットから再生", "Jump to cut"));
   let start = 0;
   for (const {name} of clips) {
     const clip = plan.clips[name];
     if (!clip || clip.skip) continue;
     for (const range of clip.ranges || []) {
-      jump.add(new Option(`カット ${jump.length} · ${(start / 30).toFixed(2)} 秒`, start));
+      jump.add(ui.bind(new Option("", start), `カット ${jump.length} · ${(start / 30).toFixed(2)} 秒`,
+        `Cut ${jump.length} · ${(start / 30).toFixed(2)} s`));
       start += frame(range.out) - frame(range.in);
     }
   }
 }
 
 let generation = null;
-function progressText({stage, completed, total}) {
+function progressText({stage, completed, total}, language = "ja") {
+  if (language === "en") {
+    if (stage === "sources") return `Checking clips ${completed}/${total}`;
+    if (stage === "encode") return `Rendering ${(completed / 30).toFixed(1)}/${(total / 30).toFixed(1)} s`;
+    if (stage === "join") return "Joining clips";
+    if (stage === "verify") return "Verifying output";
+    return "Preparing";
+  }
   if (stage === "sources") return `素材確認 ${completed}/${total}`;
   if (stage === "encode") return `描画 ${(completed / 30).toFixed(1)}/${(total / 30).toFixed(1)} 秒`;
   if (stage === "join") return "連結中";
@@ -579,7 +623,8 @@ function watchProgress(task) {
     try {
       const state = await api("render/progress", {job: task.job});
       if (generation === task && !task.stopping && state.status === "running") {
-        el("result").textContent = task.label + "：生成中 · " + progressText(state);
+        ui.bind(el("result"), task.label + "：生成中 · " + progressText(state),
+          task.english + " · " + progressText(state, "en"));
       }
     } catch {
       // A missed update must not interrupt the render or override its final response.
@@ -593,7 +638,8 @@ el("stopRender").onclick = async () => {
   if (!task || task.stopping) return;
   task.stopping = true;
   el("stopRender").disabled = true;
-  el("result").textContent = task.label + "：停止処理中…";
+  ui.bind(el("result"), task.label + "：停止処理中…",
+      task.english + " · Stopping…");
   if (!task.job) return;
   try {
     // Only the original request can confirm cleanup or a completed save.
@@ -602,22 +648,25 @@ el("stopRender").onclick = async () => {
     if (generation !== task) return;
     task.stopping = false;
     el("stopRender").disabled = false;
-    el("result").textContent = task.label + "：停止を確認できません。生成結果を待っています。";
+    ui.bind(el("result"), task.label + "：停止を確認できません。生成結果を待っています。",
+      task.english + " · Could not confirm cancellation. Waiting for the render.");
   }
 };
 
 async function build(final) {
   const operation = final ? "export" : "preview/open";
   const label = final ? "MP4出力" : "通し再生";
-  const task = {label, stopping: false};
+  const task = {label, english: final ? "Export" : "Preview", stopping: false};
   generation = task;
   el("stopRender").hidden = false;
   el("stopRender").disabled = false;
-  el("result").textContent = label + "：生成中…";
+  ui.bind(el("result"), label + "：生成中…",
+      task.english + " · Rendering…");
   let result;
   try {
     const {job} = await api("render/prepare", {operation});
-    if (!job) throw Error("生成の準備に失敗しました。");
+    if (!job) throw problem("生成の準備に失敗しました。",
+      "Could not prepare the render.");
     task.job = job;
     if (!task.stopping) watchProgress(task);
     result = task.stopping
@@ -627,19 +676,22 @@ async function build(final) {
     generation = null;
     if (task.timer !== undefined) window.clearTimeout(task.timer);
     el("stopRender").hidden = true;
-    el("result").textContent = "";
+    ui.bind(el("result"), "", "");
   }
   if (result.status === "cancelled") {
-    el("result").textContent = label + "：停止完了。同じ版で再試行できます。";
+    ui.bind(el("result"), label + "：停止完了。同じ版で再試行できます。",
+      task.english + " · Stopped. You can retry this revision.");
     return;
   }
   if (final) {
-    el("result").textContent = "MP4出力：保存済み ・ 保存先: " + result.file;
+    ui.bind(el("result"), "MP4出力：保存済み ・ 保存先: " + result.file,
+      "MP4 saved to " + result.file);
     return;
   }
   if (result.rev !== plan.rev || result.height !== Number(el("height").value) ||
       !/^\/preview\/[0-9a-f]{32}\/\d+\/(540|1080)\.mp4$/.test(result.url)) {
-    throw Error("通し再生の版・解像度を確認できませんでした。");
+    throw problem("通し再生の版・解像度を確認できませんでした。",
+      "Could not verify the preview revision or resolution.");
   }
   previewURL = result.url;
   if (leaving) return releasePreview();
@@ -648,7 +700,8 @@ async function build(final) {
     const movie = el("movie");
     movie.src = previewURL;
     el("screen").showModal();
-    el("result").textContent = "通し再生：生成完了";
+    ui.bind(el("result"), "通し再生：生成完了",
+      "Preview ready");
     movie.play().catch(() => {});
   } catch (err) {
     releasePreview();
@@ -665,7 +718,8 @@ el("jump").onchange = e => {
 el("movie").onerror = () => {
   if (!previewURL) return;
   el("screen").close();
-  report("通し再生が中断されました。もう一度生成してください。");
+  report("通し再生が中断されました。もう一度生成してください。",
+      "Preview interrupted. Render the preview again.");
 };
 el("screen").onclose = releasePreview;
 window.addEventListener("pagehide", () => {
@@ -676,7 +730,7 @@ window.addEventListener("pagehide", () => {
 window.addEventListener("pageshow", () => { leaving = false; });
 el("close").onclick = () => el("screen").close();
 el("height").onchange = () => {
-  el("result").textContent = "";
+  ui.bind(el("result"), "", "");
   if (!conflict) report("");
   controls();
 };
@@ -686,7 +740,7 @@ el("addRange").onclick = () => add(false);
 el("addMark").onclick = () => add(true);
 el("save").onclick = () => run(save);
 el("reload").onclick = () => {
-  if (!dirty || confirm("未保存の編集を破棄して再読込しますか？")) run(load);
+  if (!dirty || confirm(ui.pick("未保存の編集を破棄して再読込しますか？", "Discard unsaved changes and reload?"))) run(load);
 };
 el("history").onchange = controls;
 function ask(question, label, accept) {
@@ -699,13 +753,14 @@ function ask(question, label, accept) {
 }
 el("restore").onclick = () => {
   const label = el("history").selectedOptions[0].textContent;
-  ask(label + " を新しい版として復元しますか？", "復元する", () => run(async () => {
+  ask(ui.pick(label + " を新しい版として復元しますか？", `Restore ${label} as a new revision?`), ui.pick("復元する", "Restore"), () => run(async () => {
     await api("restore", {rev: plan.rev, target: Number(el("history").value)});
     await load();
   }));
 };
 player.ontimeupdate = updateTime;
-player.onerror = () => { if (active) report("プレビューを読み込めませんでした。"); };
+player.onerror = () => { if (active) report("プレビューを読み込めませんでした。",
+      "Could not load the preview."); };
 window.addEventListener("beforeunload", e => {
   if (dirty) { e.preventDefault(); e.returnValue = ""; }
 });

@@ -51,7 +51,8 @@ def style_for(path=None):
 def encoder():
     binary = shutil.which("ffmpeg")
     if not binary:
-        raise Unsupported("FFmpeg が見つかりません。")
+        raise Unsupported("FFmpeg が見つかりません。",
+                          english="FFmpeg was not found.")
     full = Path(binary).parent.parent / "opt/ffmpeg-full/bin/ffmpeg"
     return str(full if full.is_file() else Path(binary).absolute())
 
@@ -65,46 +66,58 @@ def run(args, cwd, *, timeout=180):
             return job.execute(args, cwd, timeout)
         return subprocess.run(args, cwd=cwd, capture_output=True, check=True, timeout=timeout).stdout
     except subprocess.TimeoutExpired as exc:
-        raise Unsupported("処理時間の上限です。範囲を短くするか素材を分けてください。") from exc
+        raise Unsupported("処理時間の上限です。範囲を短くするか素材を分けてください。",
+                          english="Render timed out. Shorten the ranges or split the project.") from exc
     except (subprocess.SubprocessError, OSError) as exc:
-        raise Unsupported("動画処理に失敗しました。素材と FFmpeg の構成を確認してください。") from exc
+        raise Unsupported("動画処理に失敗しました。素材と FFmpeg の構成を確認してください。",
+                          english="Video processing failed. Check your clips and FFmpeg configuration.") from exc
 
 
 def font_path(value=None):
     if value is None:
         if not FONT.is_file():
-            raise Unsupported("既定の書体がありません。--font で使用可能な書体を指定してください。")
+            raise Unsupported("既定の書体がありません。--font で使用可能な書体を指定してください。",
+                              english="Default font unavailable. Use --font to specify a compatible font.")
         return FONT
+    font_error_en = "Cannot read the font. Choose a usable TTF, OTF or TTC with --font."
     error = "指定書体を読み込めません。--font に使用可能なTTF・OTF・TTCを指定してください。"
     try:
         path = Path(value).absolute()
         if path.is_symlink() or path.suffix.lower() not in (".ttf", ".otf", ".ttc") or not path.is_file():
-            raise Unsupported(error)
+            raise Unsupported(error,
+                              english=font_error_en)
         if not shutil.which("fc-scan"):
-            raise Unsupported("書体の指定には fc-scan が必要です。既定の書体なら --font を外してください。")
+            raise Unsupported("書体の指定には fc-scan が必要です。既定の書体なら --font を外してください。",
+                              english="Custom fonts require fc-scan. Omit --font to use the default.")
         # drawtext may silently select another font when the requested file is invalid.
         try:
             family = run(["fc-scan", "--format", "%{family}", "--", str(path)], Path.cwd(), timeout=5)
         except Unsupported:
-            raise Unsupported(error) from None
+            raise Unsupported(error,
+                              english=font_error_en) from None
         if not family.strip():
-            raise Unsupported(error)
+            raise Unsupported(error,
+                              english=font_error_en)
         return path
     except OSError:
-        raise Unsupported(error) from None
+        raise Unsupported(error,
+                          english=font_error_en) from None
 
 
 def diagnose(font=None):
     if not shutil.which("ffprobe"):
-        raise Unsupported("ffprobe が見つかりません。")
+        raise Unsupported("ffprobe が見つかりません。",
+                          english="ffprobe was not found.")
     binary = encoder()
     font_path(font)
     for tool in {binary, "ffmpeg"}:
         encoders = run([tool, "-hide_banner", "-encoders"], Path.cwd())
         if b" libx264 " not in encoders or b" aac " not in encoders:
-            raise Unsupported("libx264 と AAC のエンコーダーが必要です。")
+            raise Unsupported("libx264 と AAC のエンコーダーが必要です。",
+                              english="Enable the libx264 and AAC encoders.")
     if b"Filter drawtext" not in run([binary, "-hide_banner", "-h", "filter=drawtext"], Path.cwd()):
-        raise Unsupported("drawtext 対応の FFmpeg を PATH に指定してください。")
+        raise Unsupported("drawtext 対応の FFmpeg を PATH に指定してください。",
+                          english="Use an FFmpeg build with drawtext on PATH.")
     run(["ffprobe", "-version"], Path.cwd())
 
 
@@ -117,9 +130,11 @@ def probe(path, cwd):
 def sources_for(root, index, cuts):
     folder = Path(index["source_dir"])
     if not folder.is_absolute() or not folder.is_dir() or folder.resolve() != folder:
-        raise Unsupported("元素材のフォルダーが見つかりません。ドライブを再接続し、元の場所に戻して再試行してください。")
+        raise Unsupported("元素材のフォルダーが見つかりません。ドライブを再接続し、元の場所に戻して再試行してください。",
+                          english="Source folder missing. Reconnect the drive at the original location.")
     if folder == root or folder in root.parents or root in folder.parents:
-        raise Unsupported("作業フォルダーと素材フォルダーを分けてください。")
+        raise Unsupported("作業フォルダーと素材フォルダーを分けてください。",
+                          english="Keep the workspace and source folder separate.")
     clips = {clip["name"]: clip for clip in index["clips"]}
     paths = {}
     offsets = {}
@@ -129,14 +144,17 @@ def sources_for(root, index, cuts):
         path = folder / name
         if (path.parent != folder or path.is_symlink() or not path.is_file()
                 or path.suffix.lower() not in (".mp4", ".mov", ".m4v")):
-            raise Unsupported(f"{name}: 元素材が見つかりません。ドライブを再接続し、元の場所を確認して再試行してください。")
+            raise Unsupported(f"{name}: 元素材が見つかりません。ドライブを再接続し、元の場所を確認して再試行してください。",
+                              english=f"{name}: Source missing. Reconnect the drive and check the original location.")
         st = path.stat()
         if clips[name].get("key") != f"{st.st_size}:{st.st_mtime_ns}":
-            raise Unsupported(f"{name}: 元素材が変わっています。再取り込みを確認してください。")
+            raise Unsupported(f"{name}: 元素材が変わっています。再取り込みを確認してください。",
+                              english=f"{name}: Source changed. Check whether you need to ingest it again.")
         try:
             video, audio = select_tracks(probe(path, root))
         except Unsupported as exc:
-            raise Unsupported(f"{name}: {exc}") from exc
+            raise Unsupported(f"{name}: {exc}",
+                              english=f"{name}: {exc.english}") from exc
         if audio:
             offsets[name] = float(audio["start_time"]) - float(video["start_time"])
         paths[name] = path
@@ -164,7 +182,8 @@ def subtitles(cuts, tmp, binary, style, scale, font):
     if not cues:
         return []
     if b"Filter drawtext" not in run([binary, "-hide_banner", "-h", "filter=drawtext"], tmp):
-        raise Unsupported("日本語フォントと drawtext 対応の FFmpeg が必要です。")
+        raise Unsupported("日本語フォントと drawtext 対応の FFmpeg が必要です。",
+                          english="A Japanese font and FFmpeg with drawtext are required.")
     (tmp / "font.ttc").symlink_to(font_path(font))
     filters = []
     base = cuts[0].offset
@@ -273,31 +292,37 @@ def encode_group(binary, output, paths, cuts, offsets, style, height, deadline, 
                 "-r", str(FPS), "-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "18",
                 "-movie_timescale", "48000", *flags, str(output)], tmp, timeout=remaining(deadline))
     if budget is not None and output.stat().st_size >= budget:
-        raise Unsupported("一時容量の上限です。範囲を短くしてください。")
+        raise Unsupported("一時容量の上限です。範囲を短くしてください。",
+                          english="Temporary file limit reached. Shorten the ranges.")
     verify_output(output, height, sum(c.length for c in cuts), bool(offsets), part=part)
 
 
 def verify_output(output, height, frames, audio, *, part=False):
     streams = probe(output, output.parent)
     if [s.get("codec_type") for s in streams] != (["video", "audio"] if audio else ["video"]):
-        raise Unsupported("出力トラックの構成が一致しません。")
+        raise Unsupported("出力トラックの構成が一致しません。",
+                          english="Unexpected output track layout.")
     width = 960 * (height // 540)
     if not streams or (streams[0].get("width"), streams[0].get("height"),
                        streams[0].get("avg_frame_rate")) != (width, height, f"{FPS}/1"):
-        raise Unsupported("生成された動画の解像度またはフレームレートが一致しません。")
+        raise Unsupported("生成された動画の解像度またはフレームレートが一致しません。",
+                          english="The output resolution or frame rate does not match.")
     if int(streams[0].get("nb_frames", 0)) != frames:
-        raise Unsupported("出力のフレーム数が範囲と一致しません。")
+        raise Unsupported("出力のフレーム数が範囲と一致しません。",
+                          english="The output frame count does not match the selected ranges.")
     if audio and (len(streams) != 2 or streams[1]["codec_type"] != "audio"
                   or streams[1].get("time_base") != "1/48000" or streams[1].get("channels") != 2
                   or abs(float(streams[1]["start_time"])) > 1 / 48000
                   or abs(int(streams[1].get("duration_ts", -1)) - frames * (48000 // FPS)) > (0 if part else 1)):
-        raise Unsupported("出力の映像と音声の長さが一致しません。")
+        raise Unsupported("出力の映像と音声の長さが一致しません。",
+                          english="The output audio and video durations do not match.")
 
 
 def remaining(deadline):
     seconds = deadline - time.monotonic()
     if seconds <= 0:
-        raise Unsupported("処理時間の上限です。範囲を短くしてください。")
+        raise Unsupported("処理時間の上限です。範囲を短くしてください。",
+                          english="Render timed out. Shorten the ranges.")
     return seconds
 
 
@@ -306,7 +331,8 @@ def part_budget(tmp, used):
     free = shutil.disk_usage(tmp).free - RESERVE - 16 * MIB
     budget = min(PARTS_LIMIT - used, (free - used) // 2)
     if budget < MIB:
-        raise Unsupported("一時容量が不足しています。空き容量と範囲を確認してください。")
+        raise Unsupported("一時容量が不足しています。空き容量と範囲を確認してください。",
+                          english="Not enough temporary space. Check disk space and the selected ranges.")
     return budget
 
 
@@ -320,7 +346,8 @@ def render(tmp, paths, cuts, offsets, style, height=540, *, timeout=180, max_byt
         progress("encode", 0, frames)
         budget = min(max_bytes or PARTS_LIMIT, shutil.disk_usage(tmp).free - RESERVE)
         if budget < MIB:
-            raise Unsupported("動画用の空き容量が不足しています。")
+            raise Unsupported("動画用の空き容量が不足しています。",
+                              english="Not enough disk space for video.")
         encode_group(binary, output, paths, cuts, offsets, style, height, deadline, seekable, budget, font)
         remaining(deadline)
         return output
@@ -328,7 +355,8 @@ def render(tmp, paths, cuts, offsets, style, height=540, *, timeout=180, max_byt
     # Reserve space for the uncompressed stereo track before encoding any parts.
     pcm = frames * (48000 // FPS) * 2 * 4 if offsets else 0
     if part_budget(tmp, 0) < pcm + MIB:
-        raise Unsupported("分割音声用の空き容量が不足しています。")
+        raise Unsupported("分割音声用の空き容量が不足しています。",
+                          english="Not enough disk space for audio segments.")
     with tempfile.TemporaryDirectory(dir=tmp) as folder:
         work = Path(folder)
         used = 0
@@ -350,14 +378,16 @@ def render(tmp, paths, cuts, offsets, style, height=540, *, timeout=180, max_byt
         if max_bytes is not None:
             cap = min(cap, max_bytes)
         if shutil.disk_usage(work).free < RESERVE + cap:
-            raise Unsupported("連結用の空き容量が不足しています。")
+            raise Unsupported("連結用の空き容量が不足しています。",
+                              english="Not enough disk space to join the segments.")
         sound = ["-map", "0:a:0", "-af", "asetpts=N/SR/TB", *AAC] if offsets else ["-an"]
         run([binary, "-v", "error", "-nostdin", "-n", "-xerror", "-protocol_whitelist", "file",
              "-f", "concat", "-safe", "1", "-i", "parts.txt", "-map", "0:v:0", "-c:v", "copy",
              *sound, *MOV_FLAGS, "-movie_timescale", "48000", "-movflags", "+faststart", "-fs", str(cap),
              str(output.absolute())], work, timeout=remaining(deadline))
         if output.stat().st_size >= cap:
-            raise Unsupported("連結用の容量上限です。範囲を短くしてください。")
+            raise Unsupported("連結用の容量上限です。範囲を短くしてください。",
+                              english="Joining the segments would exceed the size limit. Shorten the ranges.")
         progress("verify", frames, frames)
         verify_output(output, height, frames, bool(offsets))
         remaining(deadline)
@@ -366,12 +396,14 @@ def render(tmp, paths, cuts, offsets, style, height=540, *, timeout=180, max_byt
 
 def check_limits(height, cuts):
     if type(height) is not int or height not in LIMITS:
-        raise Unsupported("解像度は540pまたは1080pを選択してください。")
+        raise Unsupported("解像度は540pまたは1080pを選択してください。",
+                          english="Choose 540p or 1080p.")
     limit = LIMITS[height]
     over = sum(c.length for c in cuts) - limit["seconds"] * FPS
     if len(cuts) > limit["cuts"] or over > 0:
         why = f"{len(cuts)-limit['cuts']}範囲超過" if len(cuts) > limit["cuts"] else f"{over}コマ超過"
-        raise Unsupported(f"{height}pは{limit['cuts']}範囲、合計{limit['seconds']}秒までです（{why}）。")
+        raise Unsupported(f"{height}pは{limit['cuts']}範囲、合計{limit['seconds']}秒までです（{why}）。",
+                          english=f"{height}p allows up to {limit['cuts']} ranges and {limit['seconds']} seconds in total.")
 
 
 @contextmanager
@@ -396,9 +428,11 @@ def movie(store, index, rev, *, final, style=None, height=540, max_bytes=None, f
     dest = exports / f"rev-{rev}{suffix}.mp4"
     if final:
         if exports.is_symlink():
-            raise Unsupported("出力先にリンクがあります。")
+            raise Unsupported("出力先にリンクがあります。",
+                              english="The output path contains a symbolic link.")
         if dest.exists() or dest.is_symlink():
-            raise Unsupported("この版の出力先は使用済みです。上書きしません。")
+            raise Unsupported("この版の出力先は使用済みです。上書きしません。",
+                              english="An export for this revision already exists. It will not be overwritten.")
     frames = sum(c.length for c in cuts)
     timeout = LONG_TIMEOUT if len(cuts) > 32 or frames > 180 * FPS else 180
     with time_limit(timeout) as deadline, tempfile.TemporaryDirectory(dir=store.root) as folder:
@@ -407,7 +441,8 @@ def movie(store, index, rev, *, final, style=None, height=540, max_bytes=None, f
                         timeout=remaining(deadline), max_bytes=max_bytes, font=font)
         progress("verify", frames, frames)
         if shutil.disk_usage(store.root).free < RESERVE:
-            raise Unsupported("空き容量が不足しています。")
+            raise Unsupported("空き容量が不足しています。",
+                              english="Not enough disk space.")
         latest = store.load()["rev"]
         remaining(deadline)
         if latest != rev:
@@ -419,7 +454,8 @@ def movie(store, index, rev, *, final, style=None, height=540, max_bytes=None, f
                 try:
                     os.link(result, dest.name, dst_dir_fd=fd)
                 except FileExistsError:
-                    raise Unsupported("同じ版の出力が存在します。上書きしません。")
+                    raise Unsupported("同じ版の出力が存在します。上書きしません。",
+                                      english="An export for this revision already exists. It will not be overwritten.")
                 finally:
                     os.close(fd)
         yield dest if final else result

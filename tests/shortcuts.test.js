@@ -4,18 +4,23 @@ const { readFileSync } = require("node:fs");
 const vm = require("node:vm");
 const { test } = require("node:test");
 
-function editor() {
+function editor(localStorage) {
   const nodes = {};
   const events = {};
   const context = vm.createContext({
     document: {
-      getElementById(id) { return nodes[id] ??= {}; },
+      documentElement: {},
+      querySelectorAll(selector) {
+        return selector === "[data-ui]" ? Object.values(nodes).filter(n => n.dataset.ui !== undefined) : [];
+      },
+      getElementById(id) { return nodes[id] ??= {dataset: {}}; },
       addEventListener(name, fn) { events[name] = fn; }
     },
-    window: {addEventListener() {}, setTimeout, clearTimeout},
+    window: {localStorage, addEventListener() {}, setTimeout, clearTimeout},
     ResizeObserver: class { observe() {} },
     structuredClone
   });
+  vm.runInContext(readFileSync(require.resolve("../web/language.js"), "utf8"), context);
   const src = readFileSync(require.resolve("../web/desk.js"), "utf8");
   vm.runInContext(src.replace(/run\(load\);\s*$/, ""), context);
   const run = expr => vm.runInContext(expr, context);
@@ -188,4 +193,57 @@ test("reorder and skip are reversible without dropping ranges", () => {
   nodes.skip.onclick();
   assert.equal(run("plan.order"), undefined);
   assert.equal(run("entries().skip"), undefined);
+});
+
+test("changing language leaves unsaved text, selection, undo and playhead intact", () => {
+  const {run, nodes} = editor();
+  run(`
+    plan.rev = 3;
+    remember();
+    plan.clips.clip.marks.push({kind:"字", t:1, text:"保存 / Save"});
+    plan.clips.clip.ranges.push({in:4,out:5});
+    selected = 1;
+    player.currentTime = 4.5;
+    dirty = true;
+    controls();
+    report("確認待ち", "Review pending");
+  `);
+  const state = () => run("JSON.stringify([plan, undo, active, selected, player.currentTime, dirty])");
+  const before = state();
+  for (const lang of ["en", "ja"]) {
+    nodes.language.value = lang;
+    nodes.language.onchange();
+    assert.equal(run("document.documentElement.lang"), lang);
+    assert.equal(nodes.state.textContent, lang === "en" ? "Revision 3 · Unsaved" : "版 3 ・ 未保存");
+    assert.equal(nodes.error.textContent, lang === "en" ? "Review pending" : "確認待ち");
+    assert.equal(state(), before);
+  }
+});
+
+test("language survives reload, invalid preferences fall back and blocked storage is optional", () => {
+  const values = new Map();
+  const storage = {getItem: key => values.get(key), setItem: (key, value) => values.set(key, value)};
+  const menu = editor(storage).nodes.language;
+  assert.equal(menu.value, "ja");
+  menu.value = "en";
+  menu.onchange();
+  assert.equal(editor(storage).nodes.skip.textContent, "Exclude");
+  assert.equal(values.size, 1);
+  assert.equal(editor({getItem: () => "xx"}).nodes.language.value, "ja");
+  const deny = () => { throw new Error("blocked"); };
+  const {nodes} = editor({getItem: deny, setItem: deny});
+  nodes.language.value = "en";
+  nodes.language.onchange();
+  assert.equal(nodes.skip.textContent, "Exclude");
+});
+
+test("a language change follows a running export through completion", async () => {
+  const {run, nodes} = editor();
+  run('api = async path => path === "render/prepare" ? {job:"demo"} : {file:"exports/rev-2.mp4"}');
+  const job = run("build(true)");
+  nodes.language.value = "en";
+  nodes.language.onchange();
+  assert.match(nodes.result.textContent, /Rendering/);
+  await job;
+  assert.equal(nodes.result.textContent, "MP4 saved to exports/rev-2.mp4");
 });
