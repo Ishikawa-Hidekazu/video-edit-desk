@@ -1,0 +1,97 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  font: 14px system-ui, sans-serif;
+  background: #171819;
+  color: #f3f4f4;
+  --line: #373a3b;
+  --mint: #79e6c0;
+}
+body, h1, h2 { margin: 0 }
+header, h1, h2, .actions, .times, .row, nav button { display: flex; align-items: center; gap: 10px }
+header { padding: 14px 20px; background: #222325; border-bottom: 1px solid var(--line); flex-wrap: wrap }
+h1 { font-size: 17px; margin-right: 12px }
+h1::before { content: ""; width: 19px; height: 19px; background: var(--mint); clip-path: polygon(0 0, 32% 0, 32% 100%, 0 100%, 0 0, 48% 0, 100% 50%, 48% 100%, 48% 0) }
+h2 { font-size: 14px; min-height: 36px; justify-content: space-between; overflow-wrap: anywhere }
+#state, #count, label, .times, .empty { color: #b9c0c2; font-size: 13px }
+.actions { margin-left: auto; flex-wrap: wrap; gap: 6px }
+button, select, input, textarea {
+  font: inherit; font-size: 13px; color: inherit; border-radius: 5px;
+  background: #303233; border: 1px solid #454849; padding: 7px 10px;
+}
+button, select { cursor: pointer; min-height: 34px }
+button:hover:enabled, select:hover:enabled { background: #414546 }
+button:disabled, select:disabled { opacity: .5; cursor: default }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px }
+#save { background: var(--mint); border: none; color: #113529; font-weight: 700; min-width: 76px }
+#save:hover:enabled { background: #a0ffdd }
+#error { background: #502824; padding: 12px 20px; margin: 0; color: #ffdfcb }
+#unsupported { background: #423622; padding: 12px 20px; margin: 0; color: #ffe8b3 }
+main { display: grid; grid-template-columns: minmax(180px, 19%) minmax(0, 1fr) minmax(305px, 25%); min-height: calc(100dvh - 64px) }
+aside, .stage { padding: 16px; min-width: 0 }
+aside { background: #202123; overflow-y: auto; max-height: calc(100dvh - 64px) }
+nav { margin-top: 10px; display: grid; gap: 6px }
+nav button { width: 100%; background: none; border-color: transparent; word-break: break-all; text-align: left; padding: 7px }
+nav button[aria-current=true] { background: #243e36; border-color: #438970 }
+#clips { margin-bottom: 18px }
+#ordering { display: flex; flex-wrap: wrap; gap: 4px }
+#ordering button { font-size: 12px; padding: 5px 8px }
+#clips small { display: block; color: var(--mint); margin-bottom: 4px }
+#clips .unused { color: #c3c5c7 }
+#confirmAction { max-width: min(90%, 400px); background: #222325; border: 1px solid var(--line) }
+#confirmAction::backdrop { background: #0009 }
+#confirmAction .actions { margin-top: 12px; justify-content: end }
+#accept { color: #ffb99a }
+#pending button { display: block; color: #f0f2f1; background: #292b2d }
+#pending small { display: block; margin-bottom: 4px; color: #ffc663 }
+.review { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px }
+.review button { color: var(--mint) }
+nav img { width: 40%; max-width: 88px; aspect-ratio: 16/9; object-fit: contain; background: black; border-radius: 3px }
+.stage { padding: 16px 22px }
+.stageHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+.stageHead h2 { flex: 1; min-width: 85px }
+#budget.over { color: #ffc663 }
+#result { color: var(--mint); overflow-wrap: anywhere }
+#screen { width: min(960px, 95%); padding: 12px; background: #171819; border: 1px solid var(--line) }
+#screen::backdrop { background: #000a }
+#movie { position: static; display: block; margin-top: 8px; max-height: 75vh; height: auto }
+.frame { position: relative; margin: 10px auto 16px; background: #080909; aspect-ratio: 16/9; max-height: 60vh }
+video { width: 100%; height: 100%; position: absolute }
+#caption { position: absolute; inset: auto 7% 21%; pointer-events: none; white-space: pre-line; overflow-wrap: anywhere; text-align: center; font-size: 18px; font-weight: 700; text-shadow: 0 1px 4px #000, 0 0 2px #000 }
+.times { justify-content: space-between; font-variant-numeric: tabular-nums }
+#time { color: var(--mint) }
+#timeline { position: relative; height: 58px; background: repeating-linear-gradient(90deg,#37393a 0 1px,#222426 1px 5%); margin-top: 10px }
+#timeline i { position: absolute; top: 10px; height: 22px; background: #39796a; border-left: 2px solid var(--mint) }
+#timeline .cue { top: 37px; height: 12px; border-color: #ffc663 }
+#timeline .cursor { top: 0; height: 100%; border-color: white }
+#editor section + section { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px }
+.entry { padding: 12px 0; border-bottom: 1px solid var(--line) }
+.entry:last-child { border: 0 }
+#trim { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px }
+#trim button { font-size: 12px; padding: 5px }
+.pick { display: inline-flex; gap: 5px; align-items: center; margin-bottom: 6px }
+.pick input { margin: 0; width: auto; accent-color: var(--mint) }
+.entry:has(.pick input:checked) { border-left: 2px solid var(--mint); padding-left: 7px }
+.row { align-items: end; gap: 6px }
+label { flex: 1; min-width: 0 }
+input, textarea { display: block; width: 100%; margin-top: 5px; background: #141516; color: white; padding: 8px 5px }
+textarea { resize: vertical; min-height: 64px; margin-top: 8px }
+.entry button { padding: 6px 8px }
+.draft { color: #ffc663; font-size: 12px }
+.mute { display: flex; align-items: center; gap: 6px; margin-top: 8px }
+.mute input { width: auto; margin: 0; accent-color: var(--mint) }
+@media (max-width: 960px) {
+  main { grid-template-columns: minmax(0,1fr) 305px }
+  main > aside:first-child { grid-column: 1/-1; padding-block: 6px }
+  nav { display: flex; overflow-x: auto; margin: 0 }
+  nav button { flex: 0 0 168px }
+}
+@media (max-width: 680px) {
+  main { display: block }
+  aside { max-height: none }
+  header, aside, .stage { padding: 12px }
+  .actions { margin: 0; width: 100% }
+  #save { flex: 1; min-width: 55px }
+  #caption { font-size: 14px; bottom: 30% }
+  .actions > * { padding-inline: 6px }
+}
