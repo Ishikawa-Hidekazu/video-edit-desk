@@ -2,25 +2,31 @@
 
 English | [日本語](README.ja.md)
 
-A local video editor for macOS. Pick ranges, review Japanese captions, reorder clips and export an MP4. The interface is in Japanese. The demo needs no footage, account or AI service.
+Cut clips, review captions and export an MP4 on your Mac. Try the demo without footage, an account or an AI service.
+
+The interface is available in Japanese only. You can type captions in English or Japanese. Keep the [English guide to the controls](UI-LABELS.md) handy while you try it.
 
 ## Try a three-second edit
 
-Use a trusted Mac with **Python 3.10+**, **FFmpeg** with libx264, AAC and drawtext, **ffprobe**, the macOS Hiragino Kaku Gothic W6 font and a modern browser with H.264 playback. Allow at least 1 GiB free for the demo. This is source code, not a packaged app. No Python packages, browser extensions or server accounts are required.
+You’ll need a Mac with Python 3.10 or later, FFmpeg with libx264, AAC and drawtext, ffprobe, the Hiragino Kaku Gothic W6 font, a browser that plays H.264 video and at least 1 GiB of free space. The download contains source code. You don’t need additional Python packages or browser extensions.
 
-Open Terminal in the extracted folder containing `desk.py` and run:
+Open Terminal in the folder containing `desk.py` and run the demo.
 
 ```sh
 python3 desk.py --demo
 ```
 
-This checks dependencies, creates three silent color clips in a fresh temporary directory, and prints a **Reopen** command and a local address. Open that address on the same Mac. Keep Terminal open.
+The demo checks your setup and creates three silent clips in a temporary folder. Keep Terminal open and open the local address it prints in a browser on the same Mac.
 
-1. Under **確認待ち字幕** (pending captions), select blue B and click **承認** (approve). Select red A and change **字幕本文** (caption) from 朝の光 to 朝の窓. Editing a caption clears its pending flag. When the pending count reaches zero, click **保存** (save). Look for **版 2**.
-2. Click **通し再生** (preview). Expect blue B, then red A at 1.50 seconds; green C is excluded. Use **カットから再生** to jump between cuts. Click **閉じる** to close.
-3. Click **MP4出力** (export). **保存済み** means the file is saved under the printed workspace, normally `exports/rev-2.mp4`. For 1920×1080 select that size, check another preview, then export to `exports/rev-2-1080p.mp4`. Existing exports are never replaced.
-4. To undo an unsaved edit, use **元に戻す**. For a saved edit, choose **版 1** in the history menu and click **復元** then **復元する**. This creates revision 3 with the original pending captions. Restore revision 2 to get your edit back. Exported files remain intact.
-5. Stop with Ctrl+C after rendering finishes. Use the printed **Reopen** command in the same source directory to resume. Running `--demo` again starts a different project. Temporary directories may be cleared by macOS; keep wanted exports elsewhere.
+1. **Review the captions.** In the sidebar, select `B.mp4` (blue) and approve its caption. Select `A.mp4` (red) and replace its caption with `Morning light`. Editing the text clears the review flag.
+2. **Save your edit.** When the pending count reaches zero, save using the button at the top right. The revision number should change to 2.
+3. **Preview the cut.** Click the first button beside the resolution menu. You should see blue for 1.5 seconds, then red for 1.5 seconds. Green stays out of the edit. Use the cut menu to jump between clips, then close the preview.
+4. **Export the video.** Click the MP4 button. Look for `exports/rev-2.mp4` in the workspace printed in Terminal. For 1080p, choose 1920 × 1080, preview again and export. The editor saves `exports/rev-2-1080p.mp4` separately and keeps existing exports.
+5. **Try restoring a revision.** In the history menu, choose revision 1, select Restore and confirm. Revision 3 brings back the original pending captions. Restore revision 2 to recover your edit. Your exported files stay intact.
+
+To undo an unsaved change, use Undo. To stop the editor, wait for rendering to finish and press Ctrl+C in Terminal. Save a copy of any exports you want to keep outside the temporary folder. macOS may clear it.
+
+To resume, run the printed **Reopen** command from the same source directory. Running `--demo` again creates a new project.
 
 ### If it doesn't start
 
@@ -39,14 +45,18 @@ Ingest scans the top level for MOV, MP4 and M4V files and builds posters, 540p p
 
 If the source drive disconnects, the proxy may still play. Reconnect the drive at its original location, check the source files and retry. Do not re-ingest an empty folder over the project. For a missing workspace drive, reconnect it and restart with the original `--work` path.
 
-- Use **範囲を追加** to add a range, **開始を設定** and **終了を設定** to trim, **消音** to mute and **字幕を追加** to add a caption. Times are in seconds. The end is exclusive. A caption lasts until the next caption, the end of the range or two seconds, whichever comes first. Use up to two lines of 24 characters each.
-- **前へ** and **後へ** reorder clips. **除外** skips a clip without deleting its edits. The output numbers show the actual sequence. Clips without ranges do not appear. Preview allows pending captions; export requires all pending captions resolved, even on excluded clips.
-- Save before rendering. **生成を中止** cancels only the active render started on this page. Wait for **停止完了**, then retry the same revision. If saving won the race, keep the saved file. Closing a tab or losing a connection does not cancel the render. Check the export folder before retrying. Forced server termination and recovery of abandoned intermediate files are not supported.
+See the [control guide](UI-LABELS.md) for the buttons used below.
+
+- **Trim a clip.** Add a range and set its start and end in seconds. The end point is exclusive. You can mute a range.
+- **Add captions.** Each caption lasts until the next caption, the end of the range or two seconds, whichever comes first. Use up to two lines of 24 characters each.
+- **Arrange clips.** Move clips earlier or later, or exclude one without deleting its edits. The output numbers show the playback order. Clips without ranges stay out of the video.
+- **Review and render.** Save before rendering. You can preview pending captions. To export, resolve all pending captions, including those on excluded clips.
+- **Cancel a render.** The cancel button affects only the active render started on this page. Wait for confirmation before retrying the same revision. If the file was already saved, keep it. Closing the tab or losing the connection leaves the render running. Check the export folder before retrying. The editor cannot recover unfinished files after a forced shutdown.
 
 ## Limits and privacy
 
 - 960×540 or 1920×1080 at 30 fps, H.264. Maximum **64 ranges and 600 seconds combined** (18,000 frames). Each endpoint rounds to the nearest frame. The progress display shows sources checked or video time rendered, not a countdown. Playback begins after the full render.
-- Source checks through output verification have a 180-second processing budget for up to 32 ranges and 180 seconds of footage; otherwise 240 seconds. Dense footage and late trims can exceed this even below the duration limit. Split the project if needed.
+- Source checks through output verification have a 180-second processing budget for up to 32 ranges and 180 seconds of footage. Larger projects have a 240-second budget. Dense footage and late trims can exceed this even below the duration limit. Split the project if needed.
 - Up to four inputs at a time. Allow space for up to 2 GiB of intermediate parts plus the final movie, with 512 MiB of disk headroom. Previews share a 1 GiB pool of up to four videos per server. Close unused previews. Unclaimed previews expire after 30 seconds, otherwise after ten minutes without access.
 - One video track and zero or one mono/stereo audio track per clip. Audio becomes stereo AAC at 48 kHz. Missing or muted sections are silent. A project with no audio tracks exports video only. Extra video, cover images, multiple audio tracks, subtitle streams and unknown tracks are rejected. Music beds, transitions and unsupported plan instructions block rendering.
 - Camera data streams are accepted but not copied. Proxies, posters and rendered movies disable source tag and chapter copying, including location, recording time and timecode. New containers still have technical tags. This does not remove information visible in the image, captions or sound. Stop the editor and re-ingest older projects **on a copy** to rebuild older proxies and posters; opening an old workspace alone does not sanitize it or existing exports.
@@ -56,7 +66,7 @@ This version finishes at **30 fps only**, not 59.94 fps. Work on copies. If the 
 
 ## Choose a caption font
 
-The single-clip overlay uses the browser font. Check **通し再生** for the actual burned-in typeface, line breaks and position. By default this uses the Mac font listed above. To use a different local font, you need a readable non-symlink TTF, OTF or TTC file that you have permission to use, plus Fontconfig's `fc-scan` on PATH. Nothing is downloaded. Check that the font includes all characters in your captions.
+The single-clip overlay uses the browser font. Check the full preview for the actual burned-in typeface, line breaks and position. By default this uses the Mac font listed above. To use a different local font, you need a readable non-symlink TTF, OTF or TTC file that you have permission to use, plus Fontconfig's `fc-scan` on PATH. Nothing is downloaded. Check that the font includes all characters in your captions.
 
 ```sh
 python3 desk.py --check --font "/path/to/font.ttf"
@@ -69,7 +79,7 @@ Replace the example with your own file. The font path is not saved in the plan o
 
 No AI is needed. For a reversible styling change, ask an assistant: *Suggest JSON only for a 28 px caption with a 64 px bottom margin. Do not access my footage or project.* Inspect the result: `{"size":28,"bottom":64}`. Put it in a separate `subtitles.json` **outside** this source folder. Start with `python3 desk.py --demo --settings "/path/to/subtitles.json"`. Use size 20–36 and bottom 12–180 in 540p units. They double at 1080p. Omit the option to restore defaults.
 
-An authorized local editor can read `GET /api/plan` and submit the complete edited object to `POST /api/plan` with the same `rev`. Preserve other fields and the exact caption key/value `"kind":"字"`. Mark proposed captions with `"by":"ai"` for manual review. Existing nonempty author markers still require review. On HTTP 409 reload the latest revision and reconcile changes; do not overwrite the file directly. Never send private plans to an external service.
+An authorized local editor can read `GET /api/plan` and submit the complete edited object to `POST /api/plan` with the same `rev`. Preserve all other fields, including the exact [caption type](UI-LABELS.md#caption-data) in the project file. Mark proposed captions with `"by":"ai"` for manual review. Existing nonempty author markers still require review. On HTTP 409 reload the latest revision and reconcile changes; do not overwrite the file directly. Never send private plans to an external service.
 
 ## Verification
 
