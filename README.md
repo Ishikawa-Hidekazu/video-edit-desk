@@ -8,6 +8,16 @@ Select **English** in the menu next to **Video Edit Desk**. The editor starts in
 
 The browser remembers your choice at the same local address and port when site storage is available. If you restart the server on a different port, select your language again. The menu controls the editor only. See the [bilingual control guide](UI-LABELS.md).
 
+## Watch a five-second edit come together
+
+[![Watch the Niijima walkthrough showing two seaside clips in Video Edit Desk](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima-poster.png)](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima.mp4)
+
+[Watch the 50-second walkthrough](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima.mp4) · [English subtitles (WebVTT)](docs/niijima.en.vtt)
+
+Trim a wave breaking against a seawall, revise a caption on the ferry home, then preview and export both shots as one MP4. The silent video shows the Japanese interface in v0.2.0. To use the English subtitles, save the video and the raw subtitle file and open them together in a compatible player.
+
+The Niijima footage is separate from the download. The hands-on demo below creates its own clips.
+
 ## Try a three-second edit
 
 You’ll need a Mac with Python 3.10 or later, FFmpeg with libx264, AAC and drawtext, ffprobe, the Hiragino Kaku Gothic W6 font, a browser that plays H.264 video and at least 1 GiB of free space. The download contains source code. You don’t need additional Python packages or browser extensions.

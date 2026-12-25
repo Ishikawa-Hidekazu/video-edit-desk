@@ -10,6 +10,16 @@ AIと育てる、あなた専用の動画編集台。
 
 初期表示は日本語です。ブラウザで設定を保存できる場合は、同じアドレスとポートで再読み込みしても選択が残ります。再起動後にポートが変わったときは、もう一度選択してください。
 
+## 新島の海を、5秒の旅に。
+
+[![新島の波と船の映像を使ったVideo Edit Deskの操作デモを再生](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima-poster.png)](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima.mp4)
+
+[操作デモを見る（約50秒・音声なし）](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima.mp4)
+
+波が砕けるカットを短くして、船の映像に入れた「船から」という字幕を「帰りの船から」に。2つのカットを通して確認し、5秒のMP4に書き出すところまでを、v0.2.0の画面で紹介します。
+
+新島の撮影素材は配布ファイルに含まれません。下の手順では、撮影素材が手元になくても3秒の動画を作れます。
+
 ## 最初の3秒
 
 macOS、Python 3.10以降、FFmpeg（libx264・AAC・drawtext）、ffprobe、ヒラギノ角ゴシック W6 を使います。リポジトリのルートで実行してください。診断で drawtext が見つからない場合は対応版の bin を PATH の先頭に指定します。Homebrewの通常版と同じプレフィックスに ffmpeg-full があれば出力に優先します。自動インストールは行いません。
