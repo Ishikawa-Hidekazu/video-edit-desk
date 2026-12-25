@@ -10,11 +10,11 @@ The browser remembers your choice at the same local address and port when site s
 
 ## Watch a five-second edit come together
 
-[![Watch the Niijima walkthrough showing two seaside clips in Video Edit Desk](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima-poster.png)](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima.mp4)
+[![Watch the Niijima walkthrough with English subtitles](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima-poster.png)](https://taupe.site/en/entry/claude-code-video-editing-niijima/#video-edit-desk-demo)
 
-[Watch the 50-second walkthrough](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima.mp4) · [English subtitles (WebVTT)](docs/niijima.en.vtt)
+[Watch with English subtitles (50 seconds)](https://taupe.site/en/entry/claude-code-video-editing-niijima/#video-edit-desk-demo) · [MP4](https://taupe.site/wp-content/uploads/2026/12/video-edit-desk-niijima.mp4) · [Subtitle file (WebVTT)](docs/niijima.en.vtt)
 
-Trim a wave breaking against a seawall, revise a caption on the ferry home, then preview and export both shots as one MP4. The silent video shows the Japanese interface in v0.2.0. To use the English subtitles, save the video and the raw subtitle file and open them together in a compatible player.
+Trim a wave breaking against a seawall, revise a caption on the ferry home, then preview and export both shots as one MP4. The silent video shows the Japanese interface in v0.2.0.
 
 The Niijima footage is separate from the download. The hands-on demo below creates its own clips.
 
